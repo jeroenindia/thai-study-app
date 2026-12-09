@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thai Study</title>
+  <meta name="description" content="Companion app for the CMU Study Thai Level 4 textbook: read and listen to lessons, dictation tests, exercise checking and instant translation.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/"><span class="brand-mark th">ก</span><span>Thai Study</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/">Library</a>
+      <a href="#/review">Review</a>
+      <a href="#/translate">Translate</a>
+      <a href="#/compare">Compare</a>
+      <a href="#/settings">Settings</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <p class="loading">Loading lessons…</p>
+  </main>
+
+  <!-- Quick-translate drawer, available on every page -->
+  <button id="drawer-toggle" class="fab" aria-label="Quick translate" title="Quick translate">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12.9 15.1 10.3 12.6l.1-.1A17.5 17.5 0 0 0 14 6.3h3V4.3h-7V2.3H8v2H1v2h11.2A15.7 15.7 0 0 1 9 11.6 15.6 15.6 0 0 1 6.7 8.3h-2a17.6 17.6 0 0 0 3 4.4L2.6 17.7 4 19.1l5-5 3.1 3.1.8-2.1zM18.5 10h-2L12 22h2l1.1-3h4.8l1.1 3h2l-4.5-12zm-2.6 7 1.6-4.3 1.6 4.3h-3.2z"/></svg>
+  </button>
+  <aside id="drawer" aria-label="Quick translate">
+    <div class="drawer-head"><h2>Quick translate</h2>
+      <button id="drawer-close" class="icon-btn" aria-label="Close">✕</button></div>
+    <textarea id="drawer-input" rows="4" placeholder="Thai or English…"></textarea>
+    <div id="drawer-output"></div>
+  </aside>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- Core -->
+  <script src="js/core/library.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/thai.js"></script>
+  <script src="js/core/diff.js"></script>
+  <script src="js/core/speech.js"></script>
+  <script src="js/core/translate.js"></script>
+  <script src="js/core/srs.js"></script>
+  <script src="js/core/ui.js"></script>
+  <!-- Views -->
+  <script src="js/views/home.js"></script>
+  <script src="js/views/lesson.js"></script>
+  <script src="js/views/practice.js"></script>
+  <script src="js/views/review.js"></script>
+  <script src="js/views/tools.js"></script>
+  <!-- Content (books) and start-up -->
+  <script src="content/manifest.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
