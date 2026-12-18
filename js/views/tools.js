@@ -2,7 +2,8 @@
  * Tool pages:
  *   • Translate — instant translation with romanisation, glossary hits and read-aloud
  *   • Compare   — paste your answer and the book's answer to see every difference
- *   • Add text  — paste an article or story; it becomes a readable "lesson" in My texts
+ *   • Add text  — paste an article or import a PDF (text or scanned); texts become readable "lessons"
+ *                 in My texts or in a book of their own
  *   • Settings  — voices, speed, translation service, backup / restore
  */
 (function () {
@@ -133,25 +134,66 @@
 
   // ------------------------------------------------------------------ Add text (user library)
 
-  Views.tools.renderAddText = function (editId) {
+  Views.tools.renderAddText = function (editId, presetBook) {
     const texts = Store.get('userTexts', []);
     const editing = editId ? texts.find(t => t.id === editId) : null;
     const body = editing ? (editing.reading.paragraphs || []).filter(p => typeof p === 'string').join('\n\n') : '';
     const vocab = editing ? (editing.vocab || []).map(v => `${v.th} = ${v.en}`).join('\n') : '';
+    const bookTitle = editing ? (editing.bookTitle || '') : (presetBook || '');
+    const bookTitles = [...new Set(texts.map(t => t.bookTitle).filter(Boolean))];
+    const bookId = ThaiLibrary.userBookId(bookTitle);
 
     $('#main').innerHTML = `
-      <nav class="crumbs"><a href="#/">Library</a> › <a href="#/book/${ThaiLibrary.USER_BOOK_ID}">My texts</a> › ${editing ? 'Edit' : 'Add'}</nav>
-      <h1>${editing ? 'Edit text' : 'Add a text or article'}</h1>
-      <p class="muted">Paste a Thai article, story, song you are allowed to use, or your own writing. It becomes a lesson with read-aloud, tap-to-translate, sentence dictation and (if you add words) vocabulary tests.</p>
+      <nav class="crumbs"><a href="#/">Library</a> › <a href="#/book/${esc(bookId)}">${esc(bookTitle || 'My texts')}</a> › ${editing ? 'Edit' : 'Add'}</nav>
+      <h1>${editing ? 'Edit text' : 'Add a text, article or PDF'}</h1>
+      <p class="muted">Paste Thai text, or import a PDF. Each text becomes a lesson with read-aloud, tap-to-translate, sentence dictation and (if you add words) vocabulary tests.</p>
+
+      ${editing ? '' : `
+      <div class="card" id="pdf-card">
+        <div class="card-head"><h2>Import a PDF</h2></div>
+        <label class="dropzone" id="pdf-drop">
+          <input type="file" id="pdf-file" accept=".pdf,application/pdf" hidden>
+          <strong>Choose a PDF</strong> or drop it here
+          <span class="muted tiny">Text PDFs are read directly. Scanned pages are read with Thai text recognition (OCR) — slower, and worth proofreading.</span>
+        </label>
+        <div id="pdf-options" hidden>
+          <p id="pdf-info" class="muted"></p>
+          <div class="pdf-grid">
+            <label>Pages from <input type="number" id="pdf-from" min="1" value="1"></label>
+            <label>to <input type="number" id="pdf-to" min="1"></label>
+            <label>Split into
+              <select id="pdf-split">
+                <option value="one">One text</option>
+                <option value="chapter">Chapters (at บทที่ / Lesson / Chapter)</option>
+                <option value="page">One text per page</option>
+              </select></label>
+            <label>Text recognition
+              <select id="pdf-ocr">
+                <option value="auto">Automatic (only scanned pages)</option>
+                <option value="always">Always (PDF text looks garbled)</option>
+                <option value="never">Never</option>
+              </select></label>
+          </div>
+          <div class="row"><button class="btn primary" id="pdf-read">Read PDF</button>
+            <button class="btn ghost" id="pdf-cancel" hidden>Cancel</button></div>
+          <div id="pdf-progress" class="progress" hidden><div class="progress-bar"><span></span></div><p class="tiny muted"></p></div>
+        </div>
+        <div id="pdf-parts"></div>
+      </div>`}
+
       <form id="add-form" class="card form">
+        <h2>${editing ? 'Text' : 'Or paste a text'}</h2>
         <label>Title <input id="a-title" class="th" required value="${esc(editing ? editing.title : '')}" placeholder="ชื่อเรื่อง"></label>
         <label>English title (optional) <input id="a-title-en" value="${esc(editing ? editing.titleEn : '')}"></label>
+        <label>Book (optional) — leave empty for “My texts”
+          <input id="a-book" class="th" list="a-books" value="${esc(bookTitle)}" placeholder="e.g. Thai folk tales">
+          <datalist id="a-books">${bookTitles.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
         <label>Source (optional) <input id="a-source" value="${esc(editing && editing.reading.source || '')}" placeholder="e.g. BBC Thai, 3 Dec 2026"></label>
         <label>Text <textarea id="a-text" class="th" rows="12" required placeholder="วางบทความที่นี่ — leave an empty line between paragraphs">${esc(body)}</textarea></label>
         <label>Vocabulary (optional) — one per line as <code>คำ = meaning</code>
           <textarea id="a-vocab" class="th" rows="5" placeholder="ปรากฏการณ์ = phenomenon">${esc(vocab)}</textarea></label>
         <div class="row">
-          <button class="btn primary" type="submit">${editing ? 'Save changes' : 'Add to My texts'}</button>
+          <button class="btn primary" type="submit">${editing ? 'Save changes' : 'Add text'}</button>
           <button class="btn" type="button" id="a-suggest">Suggest vocabulary</button>
           ${editing ? '<button class="btn bad" type="button" id="a-delete">Delete</button>' : ''}
         </div>
@@ -161,7 +203,7 @@
         <p class="muted">Share texts between browsers, or load a book that someone prepared as a JSON file (format described in the README).</p>
         <div class="row">
           <label class="btn">Import JSON <input type="file" id="a-import" accept=".json,application/json" hidden></label>
-          <button class="btn" id="a-export">Copy My texts as JSON</button>
+          <button class="btn" id="a-export">Copy my texts as JSON</button>
         </div>
       </div>`;
 
@@ -170,10 +212,11 @@
       const title = $('#a-title').value.trim();
       const text = $('#a-text').value.trim();
       if (!title || !text) return;
-      const lesson = {
-        id: editing ? editing.id : 'u' + Date.now().toString(36),
+      const lesson = Object.assign({}, editing || {}, {
+        id: editing ? editing.id : newId(),
         title,
         titleEn: $('#a-title-en').value.trim(),
+        bookTitle: $('#a-book').value.trim(),
         reading: {
           title: 'บทอ่าน',
           source: $('#a-source').value.trim(),
@@ -181,16 +224,10 @@
         },
         vocab: parseVocab($('#a-vocab').value),
         added: editing ? editing.added : Date.now()
-      };
-      Store.update('userTexts', list => {
-        const i = list.findIndex(t => t.id === lesson.id);
-        if (i >= 0) list[i] = lesson; else list.push(lesson);
-        return list;
-      }, []);
-      ThaiLibrary.removeLesson(ThaiLibrary.USER_BOOK_ID, lesson.id);
-      App.loadUserTexts();
+      });
+      saveTexts([lesson]);
       UI.toast('Saved', 'ok');
-      location.hash = `#/lesson/${ThaiLibrary.USER_BOOK_ID}/${lesson.id}/read`;
+      location.hash = `#/lesson/${ThaiLibrary.userBookId(lesson.bookTitle)}/${lesson.id}/read`;
     });
 
     // Suggest vocabulary: the longest distinct words, translated automatically.
@@ -211,13 +248,14 @@
 
     const del = $('#a-delete');
     if (del) del.addEventListener('click', () => {
-      const dlg = UI.modal('Delete this text?', `<p>“${esc(editing.title)}” will be removed from My texts. This cannot be undone.</p>
+      const dlg = UI.modal('Delete this text?', `<p>“${esc(editing.title)}” will be removed. This cannot be undone.</p>
         <div class="row"><button class="btn bad" id="really">Delete</button><button class="btn" data-close>Cancel</button></div>`);
       $('#really', dlg).addEventListener('click', () => {
         Store.update('userTexts', list => list.filter(t => t.id !== editing.id), []);
-        ThaiLibrary.removeLesson(ThaiLibrary.USER_BOOK_ID, editing.id);
+        App.loadUserTexts();
         dlg.close();
-        location.hash = '#/book/' + ThaiLibrary.USER_BOOK_ID;
+        const id = ThaiLibrary.userBookId(editing.bookTitle);
+        location.hash = '#/book/' + (ThaiLibrary.getBook(id) ? id : ThaiLibrary.USER_BOOK_ID);
       });
     });
 
@@ -228,11 +266,141 @@
         const data = JSON.parse(await file.text());
         const n = importBookJson(data);
         UI.toast(`Imported ${n} text${n === 1 ? '' : 's'}`, 'ok');
-        location.hash = '#/book/' + ThaiLibrary.USER_BOOK_ID;
+        location.hash = '#/';
       } catch (err) { UI.toast('Could not import: ' + err.message, 'warn'); }
     });
     $('#a-export').addEventListener('click', () => copyJson({ format: 'thai-study-texts', texts: Store.get('userTexts', []) }));
+
+    if (!editing) bindPdfImport();
   };
+
+  function newId() { return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /** Add or replace texts in storage and rebuild the user books. */
+  function saveTexts(lessons) {
+    Store.update('userTexts', list => {
+      for (const lesson of lessons) {
+        const i = list.findIndex(t => t.id === lesson.id);
+        if (i >= 0) list[i] = lesson; else list.push(lesson);
+      }
+      return list;
+    }, []);
+    App.loadUserTexts();
+  }
+
+  // ------------------------------------------------------------------ PDF import
+
+  function bindPdfImport() {
+    const drop = $('#pdf-drop');
+    let pdf = null;          // { doc, pageCount, title }
+    let cancelled = false;
+
+    const openFile = async file => {
+      if (!file || !/pdf$/i.test(file.type || file.name)) { UI.toast('Please choose a PDF file.', 'warn'); return; }
+      $('#pdf-parts').innerHTML = '';
+      drop.classList.add('busy');
+      try {
+        if (pdf) await PdfImport.close(pdf.doc);
+        pdf = await PdfImport.open(file);
+        $('#pdf-options').hidden = false;
+        $('#pdf-info').textContent = `“${pdf.title}” — ${pdf.pageCount} page${pdf.pageCount === 1 ? '' : 's'}`;
+        $('#pdf-from').max = $('#pdf-to').max = pdf.pageCount;
+        $('#pdf-to').value = Math.min(pdf.pageCount, 30);
+        $('#pdf-split').value = pdf.pageCount > 4 ? 'chapter' : 'one';
+        if (pdf.pageCount > 30) UI.toast('Large PDF: pages 1–30 selected. Change the range to read more.');
+      } catch (e) {
+        UI.toast('Could not open the PDF: ' + e.message, 'warn');
+      }
+      drop.classList.remove('busy');
+    };
+
+    $('#pdf-file').addEventListener('change', e => openFile(e.target.files[0]));
+    ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+    drop.addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
+
+    $('#pdf-cancel').addEventListener('click', () => { cancelled = true; });
+
+    $('#pdf-read').addEventListener('click', async () => {
+      if (!pdf) return;
+      const from = Number($('#pdf-from').value) || 1;
+      const to = Math.max(from, Number($('#pdf-to').value) || pdf.pageCount);
+      const progress = $('#pdf-progress');
+      const bar = $('.progress-bar span', progress);
+      const label = $('p', progress);
+      cancelled = false;
+      progress.hidden = false;
+      $('#pdf-read').disabled = true;
+      $('#pdf-cancel').hidden = false;
+      try {
+        const pages = await PdfImport.extract(pdf.doc, {
+          from, to, ocr: $('#pdf-ocr').value,
+          isCancelled: () => cancelled,
+          onProgress: (msg, done, total) => { label.textContent = msg; bar.style.width = Math.round(done / total * 100) + '%'; }
+        });
+        const ocrPages = pages.filter(p => p.ocr).length;
+        label.textContent = `${pages.length} page${pages.length === 1 ? '' : 's'} read` + (ocrPages ? ` (${ocrPages} by text recognition — please proofread)` : '') + (cancelled ? ' — stopped early' : '');
+        showParts(PdfImport.split(pages, $('#pdf-split').value, pdf.title), pdf.title);
+      } catch (e) {
+        label.textContent = 'Could not read the PDF: ' + e.message;
+      }
+      $('#pdf-read').disabled = false;
+      $('#pdf-cancel').hidden = true;
+    });
+  }
+
+  /** Preview the texts found in the PDF; the learner can rename, untick and edit before saving. */
+  function showParts(parts, pdfTitle) {
+    const box = $('#pdf-parts');
+    if (!parts.length) { box.innerHTML = '<p class="error">No text was found on these pages.</p>'; return; }
+    if (parts.length === 1) {
+      // One text: fill the normal form so it can be checked and edited.
+      $('#a-title').value = parts[0].title;
+      $('#a-text').value = parts[0].paragraphs.join('\n\n');
+      $('#a-source').value = `PDF: ${pdfTitle}, p. ${parts[0].pages[0]}–${parts[0].pages[1]}`;
+      box.innerHTML = '<p class="ok">The text is in the form below — check it, then press “Add text”.</p>';
+      $('#add-form').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    box.innerHTML = `
+      <h3>${parts.length} texts found</h3>
+      <label>Save them as the book <input id="pdf-book" class="th" value="${esc(pdfTitle)}"></label>
+      <ol class="pdf-parts">
+        ${parts.map((p, i) => `<li>
+          <label class="check"><input type="checkbox" data-part="${i}" checked>
+            <input class="th part-title" data-title="${i}" value="${esc(p.title)}"></label>
+          <span class="muted tiny">p. ${p.pages[0]}${p.pages[1] !== p.pages[0] ? '–' + p.pages[1] : ''} · ${p.paragraphs.join(' ').length} characters</span>
+          <details><summary class="tiny">Preview / edit</summary>
+            <textarea class="th" rows="6" data-body="${i}">${esc(p.paragraphs.join('\n\n'))}</textarea></details>
+        </li>`).join('')}
+      </ol>
+      <div class="row"><button class="btn primary" id="pdf-save">Add selected texts</button></div>`;
+
+    $('#pdf-save').addEventListener('click', () => {
+      const bookTitle = $('#pdf-book').value.trim();
+      const lessons = parts.map((p, i) => {
+        if (!$(`[data-part="${i}"]`, box).checked) return null;
+        return {
+          id: newId() + i,
+          title: $(`[data-title="${i}"]`, box).value.trim() || p.title,
+          titleEn: '',
+          bookTitle,
+          pages: p.pages,
+          reading: {
+            title: 'บทอ่าน',
+            source: `PDF: ${pdfTitle}, p. ${p.pages[0]}–${p.pages[1]}`,
+            paragraphs: $(`[data-body="${i}"]`, box).value.split(/\n\s*\n/).map(s => s.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean)
+          },
+          vocab: [],
+          added: Date.now()
+        };
+      }).filter(Boolean);
+      if (!lessons.length) { UI.toast('Select at least one text.'); return; }
+      saveTexts(lessons);
+      UI.toast(`Added ${lessons.length} texts`, 'ok');
+      location.hash = '#/book/' + ThaiLibrary.userBookId(bookTitle);
+    });
+  }
 
   function parseVocab(raw) {
     return raw.split('\n').map(l => l.split(/\s*[=\t]\s*/)).filter(p => p[0] && p[0].trim())

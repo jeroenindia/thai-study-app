@@ -33,10 +33,10 @@
       const base = `#/lesson/${esc(bookId)}/${esc(lessonId)}`;
 
       $('#main').innerHTML = `
-        <nav class="crumbs"><a href="#/">Library</a> › <a href="#/book/${esc(bookId)}">${esc(book.title)}</a> › ${book.userBook ? '' : 'Lesson ' + lesson.number}</nav>
+        <nav class="crumbs"><a href="#/">Library</a> › <a href="#/book/${esc(bookId)}">${esc(book.title)}</a> › ${book.userBook ? esc(lesson.title) : 'Lesson ' + lesson.number}</nav>
         <header class="lesson-head" style="--book:${esc(book.color || '#5b2a86')}">
           <div>
-            <p class="eyebrow">${book.userBook ? 'My text' : 'Lesson ' + lesson.number}</p>
+            <p class="eyebrow">${book.id === ThaiLibrary.USER_BOOK_ID ? 'My text' : book.userBook ? 'Part ' + lesson.number : 'Lesson ' + lesson.number}${lesson.pages ? ` · PDF p. ${lesson.pages[0]}${lesson.pages[1] !== lesson.pages[0] ? '–' + lesson.pages[1] : ''}` : ''}</p>
             <h1 class="th">${esc(lesson.title)} ${UI.speakBtn(lesson.title)}</h1>
             <p class="muted">${esc(lesson.titleEn || '')}</p>
           </div>

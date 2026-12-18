@@ -28,19 +28,38 @@
     })), Promise.resolve());
   }
 
-  /** Add the user's own pasted texts as the book "My texts". */
+  /**
+   * Add the user's own texts. Texts without a book title go into "My texts";
+   * texts imported with a book title (e.g. from a PDF) form a book of their own.
+   */
   function loadUserTexts() {
-    const texts = Store.get('userTexts', []);
+    ThaiLibrary.removeUserBooks();
     ThaiLibrary.addBook({
       id: ThaiLibrary.USER_BOOK_ID,
       title: 'My texts',
       titleTh: 'บทอ่านของฉัน',
       author: 'Articles and texts you added',
-      description: 'Paste any Thai article, story or text to read, listen to and study it.',
+      description: 'Paste a Thai article or import a PDF to read, listen to and study it.',
       color: '#b8860b',
       userBook: true
     });
-    texts.forEach((t, i) => ThaiLibrary.addLesson(ThaiLibrary.USER_BOOK_ID, Object.assign({ number: i + 1 }, t)));
+    const palette = ['#1f6fa5', '#2b7a4b', '#a0471d', '#7a3b8f', '#14524f', '#8a0f1c'];
+    const counters = {};
+    for (const t of Store.get('userTexts', [])) {
+      const bookId = ThaiLibrary.userBookId(t.bookTitle);
+      if (!ThaiLibrary.getBook(bookId)) {
+        ThaiLibrary.addBook({
+          id: bookId,
+          title: t.bookTitle,
+          author: 'Imported by you',
+          description: t.bookDescription || 'Your own book: read, listen and practise with every part.',
+          color: palette[Object.keys(counters).length % palette.length],
+          userBook: true
+        });
+      }
+      counters[bookId] = (counters[bookId] || 0) + 1;
+      ThaiLibrary.addLesson(bookId, Object.assign({ number: counters[bookId] }, t));
+    }
   }
 
   // ---------------------------------------------------------------- routing
@@ -52,7 +71,7 @@
     [/^#\/review$/, () => Views.review.render()],
     [/^#\/translate$/, () => Views.tools.renderTranslate()],
     [/^#\/compare$/, () => Views.tools.renderCompare()],
-    [/^#\/add(?:\/([^/]+))?$/, m => Views.tools.renderAddText(m[1])],
+    [/^#\/add(?:\/([^/?]+))?(?:\?book=(.*))?$/, m => Views.tools.renderAddText(m[1], m[2] ? decodeURIComponent(m[2]) : '')],
     [/^#\/settings$/, () => Views.tools.renderSettings()]
   ];
 

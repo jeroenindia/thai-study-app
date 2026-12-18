@@ -27,7 +27,10 @@ For Thai read-aloud you need a Thai system voice. On a Mac it is usually install
 | **Role play** — pick a character; the app speaks the other parts and leaves pauses for yours | *Read & listen* → "Practise as" |
 | **Colour quiz** for the colour terms of lesson 4; **compound-word list** for lesson 9 | Lesson 4 → *Colours*, Lesson 9 → *Vocabulary* |
 | **My words** — save any word you tap; it joins your review deck | Popup → "My words", *Review* page |
-| **Add your own texts** — paste an article; it becomes a lesson with read-aloud, tap-to-translate, sentence dictation and optional vocabulary (with automatic suggestions) | Library → *Add a text or article* |
+| **Add your own texts** — paste an article; it becomes a lesson with read-aloud, tap-to-translate, sentence dictation and optional vocabulary (with automatic suggestions) | Library → *Add a text, article or PDF* |
+| **Import PDFs** — books, articles, worksheets. Text PDFs are read directly; scanned pages (and PDFs whose text layer lost the tone marks) are read with Thai OCR. Choose the pages, and keep it as one text or split it into chapters (at บทที่ / Lesson / Chapter) or pages; a multi-part PDF becomes a book of its own in the library | Library → *Add a text, article or PDF* |
+
+PDF import loads pdf.js and Tesseract.js from a CDN the first time it is used (OCR also downloads the Thai language model, about 15 MB, which the browser then keeps). OCR of a scanned page takes several seconds per page, and its output should be proofread — handwriting and pictures on a page produce noise.
 
 Translation uses Google Translate's free web endpoint, falling back to MyMemory. Results are cached, so earlier look-ups work offline. Read-aloud and speech recognition use the browser's built-in Web Speech API.
 
@@ -45,6 +48,7 @@ js/core/
   translate.js          Translator: Google → MyMemory, with cache
   srs.js                SRS: spaced-repetition scheduling (SM-2 style)
   ui.js                 shared UI helpers (buttons, toasts, dialogs)
+  pdf-import.js         PdfImport: PDF text extraction (pdf.js) with Thai OCR fallback (Tesseract.js)
 js/views/
   home.js               library and book pages
   lesson.js             lesson tabs: read & listen, vocabulary, patterns, questions
@@ -84,7 +88,7 @@ docs/BUGS.md            bug list
    Every part is optional; tabs only appear when there is content for them.
 4. List the folder and files in `content/manifest.js`.
 
-Short articles don't need any of this: use **Library → Add a text or article** in the app, or import a JSON file of the form `{ "format": "thai-study-texts", "texts": [ { "title": "…", "text": "paragraph\n\nparagraph", "vocab": [{ "th": "…", "en": "…" }] } ] }`.
+Short articles and PDFs don't need any of this: use **Library → Add a text, article or PDF** in the app, or import a JSON file of the form `{ "format": "thai-study-texts", "texts": [ { "title": "…", "text": "paragraph\n\nparagraph", "vocab": [{ "th": "…", "en": "…" }] } ] }`.
 
 ## Notes on the Level 4 content
 

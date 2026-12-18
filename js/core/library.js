@@ -41,6 +41,20 @@
 
     getBook(id) { return this.books[id] || null; },
 
+    /** Book id for a user-made book title ("My texts" when empty). */
+    userBookId(title) {
+      const t = (title || '').trim();
+      if (!t || t === 'My texts') return USER_BOOK_ID;
+      let h = 0;
+      for (const ch of t) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+      return 'user-' + h.toString(36);
+    },
+
+    /** Forget all user-made books (they are rebuilt from storage by App.loadUserTexts). */
+    removeUserBooks() {
+      for (const id of Object.keys(this.books)) if (this.books[id].userBook) delete this.books[id];
+    },
+
     getLesson(bookId, lessonId) {
       const book = this.getBook(bookId);
       return book ? book.lessons.find(l => l.id === lessonId) || null : null;
@@ -48,8 +62,10 @@
 
     allBooks() {
       return Object.values(this.books).sort((a, b) => {
+        // Printed books first, then the user's own books, "My texts" last.
         if (a.id === USER_BOOK_ID) return 1;
         if (b.id === USER_BOOK_ID) return -1;
+        if (!!a.userBook !== !!b.userBook) return a.userBook ? 1 : -1;
         return a.title.localeCompare(b.title);
       });
     },

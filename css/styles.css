@@ -331,3 +331,17 @@ input.blank.wrong, select.wrong, .order-answer.wrong { border-color: var(--bad);
   .nav a { padding: 6px 10px; }
 }
 @media (max-width: 760px) { .topbar { position: static; } .toolbar.sticky { top: 0; } }
+
+/* ---------- PDF import ---------- */
+.dropzone { display: grid; gap: 4px; place-items: center; text-align: center; padding: 26px 16px; border: 2px dashed var(--line); border-radius: var(--radius); cursor: pointer; font-weight: 400; background: var(--bg); }
+.dropzone:hover, .dropzone.over { border-color: var(--purple-2); background: var(--tint); }
+.dropzone.busy { opacity: .6; pointer-events: none; }
+.pdf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 8px; }
+.pdf-grid input, .pdf-grid select { margin-top: 4px; }
+.progress { margin-top: 12px; }
+.progress-bar { height: 8px; background: var(--tint); border-radius: 999px; overflow: hidden; }
+.progress-bar span { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s; }
+.pdf-parts { padding-left: 22px; display: grid; gap: 10px; }
+.pdf-parts label.check { display: flex; gap: 8px; width: 100%; }
+.pdf-parts .part-title { flex: 1; padding: 6px 10px; }
+.pdf-parts textarea { margin-top: 6px; }

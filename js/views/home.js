@@ -47,7 +47,7 @@
 
         <section>
           <div class="section-head"><h2>Library</h2>
-            <a class="btn small" href="#/add">${UI.icon('plus')} Add a text or article</a></div>
+            <a class="btn small" href="#/add">${UI.icon('plus')} Add a text, article or PDF</a></div>
           <div class="book-grid">
             ${books.map(b => bookCard(b)).join('')}
           </div>
@@ -65,7 +65,7 @@
             <p class="muted">${esc(book.author || '')}</p>
             <p>${esc(book.description || '')}</p>
           </div>
-          ${book.userBook ? `<a class="btn primary" href="#/add">${UI.icon('plus')} Add text</a>` : ''}
+          ${book.userBook ? `<a class="btn primary" href="#/add?book=${encodeURIComponent(book.id === ThaiLibrary.USER_BOOK_ID ? '' : book.title)}">${UI.icon('plus')} Add text or PDF</a>` : ''}
         </header>
         ${book.lessons.length ? `<ol class="lesson-list">
           ${book.lessons.map(l => lessonRow(book, l)).join('')}
@@ -90,7 +90,7 @@
     const p = lessonProgress(book.id, l);
     return `<li class="lesson-row">
       <a href="#/lesson/${esc(book.id)}/${esc(l.id)}">
-        <span class="lesson-num">${book.userBook ? '•' : l.number}</span>
+        <span class="lesson-num">${book.id === ThaiLibrary.USER_BOOK_ID ? '•' : l.number}</span>
         <span class="lesson-titles"><span class="th">${esc(l.title)}</span><span class="muted">${esc(l.titleEn || '')}</span></span>
         <span class="lesson-meters">
           ${l.vocab.length ? meter('Words', p.vocabPct) : ''}
